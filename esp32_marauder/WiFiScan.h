@@ -760,6 +760,14 @@ class WiFiScan
       Apple2
     };
 
+    // Tracks the currently "kept alive" BLE spam session (Microsoft/Google/Samsung/
+    // FlipperZero types) so repeated calls for the same spam type can advertise
+    // back-to-back within a ~1s window instead of paying a full NimBLE stack
+    // init/deinit cost on every single packet -- mirrors the existing Apple/Sour
+    // Apple persistence pattern. A fresh session starts whenever the type changes.
+    EBLEPayloadType last_bt_spam_type = Airtag;
+    uint32_t last_bt_spam_update = 0;
+
       #ifdef HAS_BT
 
       struct BLEData

@@ -6184,26 +6184,43 @@ void WiFiScan::executeBLESpam(EBLEPayloadType type) {
              (type == Google) ||
              (type == Samsung) ||
              (type == FlipperZero)) {
-      this->setBaseMacAddress(macAddr);
+      // Keep the BLE stack alive across consecutive calls for the same spam type (same
+      // pattern already used by the Apple/Sour Apple case below) so packets go out
+      // back-to-back instead of paying a full NimBLE init/deinit cost on every single
+      // advertisement. A fresh session (new MAC + name/data) starts whenever the type
+      // changes (e.g. "Spam All" cycling through types) or ~1s has elapsed.
+      bool need_new_session = (!this->ble_initialized) ||
+                              (this->last_bt_spam_type != type) ||
+                              (now_time - this->last_bt_spam_update > 1000);
 
-      NimBLEDevice::init("");
+      if (need_new_session) {
+        if (this->ble_initialized)
+          NimBLEDevice::deinit();
 
-      #ifdef HAS_NIMBLE_2
-        if (!NimBLEDevice::setPower(20))
-          Serial.println("Failed to set NimBLE output power");
-      #endif
+        this->setBaseMacAddress(macAddr);
 
-      NimBLEServer *pServer = NimBLEDevice::createServer();
+        NimBLEDevice::init("");
 
-      pAdvertising = pServer->getAdvertising();
+        #ifdef HAS_NIMBLE_2
+          if (!NimBLEDevice::setPower(20))
+            Serial.println("Failed to set NimBLE output power");
+        #endif
 
-      NimBLEAdvertisementData advertisementData = this->GetUniversalAdvertisementData(type);
-      pAdvertising->setAdvertisementData(advertisementData);
+        NimBLEServer *pServer = NimBLEDevice::createServer();
+
+        pAdvertising = pServer->getAdvertising();
+
+        NimBLEAdvertisementData advertisementData = this->GetUniversalAdvertisementData(type);
+        pAdvertising->setAdvertisementData(advertisementData);
+
+        this->ble_initialized = true;
+        this->last_bt_spam_type = type;
+        this->last_bt_spam_update = now_time;
+      }
+
       pAdvertising->start();
       delay(10);
       pAdvertising->stop();
-
-      NimBLEDevice::deinit();
     }
   #endif
 }
