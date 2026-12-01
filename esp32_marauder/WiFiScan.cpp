@@ -3218,15 +3218,22 @@ void WiFiScan::startWiFiAttacks(uint8_t scan_mode, uint16_t color, const char* t
   initTime = millis();
 }
 
-bool WiFiScan::shutdownWiFi() {
-  if (this->wifi_initialized) {
-    if (!this->wifi_connected) {
+bool WiFiScan::shutdownWiFi(bool force) {
+  if (this->wifi_initialized || force) {
+    // Normally skip the real radio teardown while "connected" (e.g. mid-session
+    // join or an active Evil Portal softAP). On single-radio boards (ESP32-C5)
+    // that share one physical radio between WiFi and BT, this flag can get stuck
+    // true (softAP IP never clears), which silently starves BT of the radio
+    // forever -- BT code runs with no errors but nothing is ever transmitted.
+    // `force` bypasses that guard so entering a BT feature can always reclaim
+    // the shared radio.
+    if (!this->wifi_connected || force) {
       esp_wifi_set_promiscuous(false);
       WiFi.disconnect();
       WiFi.mode(WIFI_OFF);
 
       dst_mac = "ff:ff:ff:ff:ff:ff";
-    
+
       esp_wifi_set_mode(WIFI_MODE_NULL);
       esp_wifi_stop();
       esp_wifi_restore();
@@ -3237,9 +3244,11 @@ bool WiFiScan::shutdownWiFi() {
     this->setLEDMode(MODE_OFF);
 
     this->_analyzer_value = 0;
-  
-    if (!this->wifi_connected)
+
+    if (!this->wifi_connected || force) {
       this->wifi_initialized = false;
+      this->wifi_connected = false;
+    }
 
     return true;
   }
@@ -7232,6 +7241,13 @@ void WiFiScan::RunProbeScan(uint8_t scan_mode, uint16_t color) {
 
 void WiFiScan::RunFindMyLive(uint8_t scan_mode, uint16_t color) {
   #ifdef HAS_BT
+    // Boards that share one physical radio between WiFi and BT (e.g. ESP32-C5) can get
+    // stuck with WiFi holding the radio if wifi_connected never clears (stale softAP/join
+    // state) -- force a real release here so BT always gets the radio.
+    #ifdef HAS_DUAL_BAND
+      this->shutdownWiFi(true);
+    #endif
+
     #ifdef HAS_SCREEN
       this->setupScanDisplayArea(TFT_BLACK, color);
       #ifdef HAS_FULL_SCREEN
@@ -7250,6 +7266,10 @@ void WiFiScan::RunFindMyLive(uint8_t scan_mode, uint16_t color) {
 
 void WiFiScan::RunSourApple(uint8_t scan_mode, uint16_t color) {
   #ifdef HAS_BT
+    #ifdef HAS_DUAL_BAND
+      this->shutdownWiFi(true);
+    #endif
+
     NimBLEDevice::init("");
 
     #ifdef HAS_NIMBLE_2
@@ -7280,6 +7300,10 @@ void WiFiScan::RunSourApple(uint8_t scan_mode, uint16_t color) {
 
 void WiFiScan::RunSwiftpairSpam(uint8_t scan_mode, uint16_t color) {
   #ifdef HAS_BT
+    #ifdef HAS_DUAL_BAND
+      this->shutdownWiFi(true);
+    #endif
+
     #ifdef HAS_SCREEN
       this->setupScanDisplayArea(TFT_BLACK, color);
       #ifdef HAS_FULL_SCREEN
@@ -7310,6 +7334,10 @@ void WiFiScan::RunSwiftpairSpam(uint8_t scan_mode, uint16_t color) {
 // Function to start running any BLE scan
 void WiFiScan::RunBluetoothScan(uint8_t scan_mode, uint16_t color) {
   #ifdef HAS_BT
+    #ifdef HAS_DUAL_BAND
+      this->shutdownWiFi(true);
+    #endif
+
     #ifdef HAS_SCREEN
       display_obj.print_delay_1 = 50;
       display_obj.print_delay_2 = 20;

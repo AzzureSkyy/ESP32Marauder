@@ -1171,7 +1171,7 @@ class WiFiScan
     int clearList(uint8_t list_type);
     bool addSSID(String essid);
     int generateSSIDs(int count = 20);
-    bool shutdownWiFi();
+    bool shutdownWiFi(bool force = false);
     bool shutdownBLE();
     bool scanning();
     bool joinWiFi(String ssid, String password, bool gui = true, bool save_credential = true);
