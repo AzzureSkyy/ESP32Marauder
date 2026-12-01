@@ -87,6 +87,79 @@ constexpr WatchModelEntry WATCH_MODELS[] = {
   {0x20, "Green Watch6 Classic 43m"},
 };
 constexpr size_t WATCH_MODEL_COUNT = sizeof(WATCH_MODELS) / sizeof(WATCH_MODELS[0]);
+
+// Realistic Swiftpair-eligible device names (mice, keyboards, earbuds, styluses) used in
+// place of fully-random gibberish for the Microsoft/Windows BLE spam payload. A shuffled,
+// no-immediate-repeat rotation is used instead of plain rand() so the same name doesn't
+// pop back up right away, while every entry still looks like a real product someone could
+// plausibly be pairing.
+constexpr const char* SWIFTPAIR_DEVICE_NAMES[] = {
+  "Logitech MX Anywhere 3",
+  "Logitech MX Keys",
+  "Microsoft Bluetooth Mouse",
+  "Surface Pen",
+  "Surface Precision Mouse",
+  "Dell Premier Wireless Mouse",
+  "HP Spectre Stylus",
+  "Jabra Elite 75t",
+  "Jabra Elite 10",
+  "Bose QuietComfort Earbuds",
+  "Sony WH-1000XM4",
+  "JBL Tune 230NC TWS",
+  "Anker Soundcore Life Q30",
+  "Soundcore Space Q45",
+  "Galaxy Buds2 Pro",
+  "Pixel Buds Pro",
+  "Beats Fit Pro",
+  "OnePlus Buds Pro 2",
+  "Razer DeathAdder V3 Pro",
+  "SteelSeries Aerox 3",
+  "Corsair K63 Wireless",
+};
+constexpr size_t SWIFTPAIR_DEVICE_NAME_COUNT = sizeof(SWIFTPAIR_DEVICE_NAMES) / sizeof(SWIFTPAIR_DEVICE_NAMES[0]);
+
+// Plausible 5-character "unique ID" suffixes (real Flipper Zero devices advertise as
+// "Flipper <4-6 char ID>", all caps, hex-ish) used for the FlipperZero BLE spam payload
+// instead of random mixed-case letters, which read as obviously fake at a glance. The
+// payload's fixed-size name field (5 bytes) is unchanged, so every entry here must stay
+// exactly 5 characters.
+constexpr const char* FLIPPER_NAME_SUFFIXES[] = {
+  "4A2C9", "7F31E", "B29D4", "0C8A6", "E15F2",
+  "3D9B7", "A6E24", "19C5F", "D472A", "582E9",
+  "F0B3C", "6A1D8", "C3F56", "92A4E", "5E7C1",
+  "BD086",
+};
+constexpr size_t FLIPPER_NAME_SUFFIX_COUNT = sizeof(FLIPPER_NAME_SUFFIXES) / sizeof(FLIPPER_NAME_SUFFIXES[0]);
+
+// Fisher-Yates shuffle over an index pool so names rotate through the full list before any
+// repeat, rather than relying on luck with rand() % count.
+template <size_t N>
+const char* nextRotatingName(const char* const (&pool)[N], uint8_t (&order)[N], uint8_t* cursor) {
+  if (*cursor == 0) {
+    for (uint8_t idx = 0; idx < N; idx++) order[idx] = idx;
+    for (uint8_t idx = N - 1; idx > 0; idx--) {
+      uint8_t swap_idx = rand() % (idx + 1);
+      uint8_t temp = order[idx];
+      order[idx] = order[swap_idx];
+      order[swap_idx] = temp;
+    }
+    *cursor = N;
+  }
+  (*cursor)--;
+  return pool[order[*cursor]];
+}
+
+const char* nextSwiftpairDeviceName() {
+  static uint8_t order[SWIFTPAIR_DEVICE_NAME_COUNT];
+  static uint8_t cursor = 0;
+  return nextRotatingName(SWIFTPAIR_DEVICE_NAMES, order, &cursor);
+}
+
+const char* nextFlipperNameSuffix() {
+  static uint8_t order[FLIPPER_NAME_SUFFIX_COUNT];
+  static uint8_t cursor = 0;
+  return nextRotatingName(FLIPPER_NAME_SUFFIXES, order, &cursor);
+}
 #endif
 
 String screenName(String value) {
@@ -149,8 +222,10 @@ extern "C" {
 
     switch (Type) {
       case Microsoft: {
-        
-        const char* Name = generateRandomName();
+
+        // Rotates through a curated pool of real Swiftpair-eligible product names instead
+        // of fully-random gibberish (see nextSwiftpairDeviceName() above).
+        const char* Name = nextSwiftpairDeviceName();
 
         uint8_t name_len = strlen(Name);
 
@@ -165,8 +240,6 @@ extern "C" {
         AdvData_Raw[i++] = 0x80;
         memcpy(&AdvData_Raw[i], Name, name_len);
         i += name_len;
-
-        free((void*)Name);
 
         #ifndef HAS_NIMBLE_2
           AdvData.addData(std::string((char *)AdvData_Raw, 7 + name_len));
@@ -298,9 +371,10 @@ extern "C" {
         break;
       }
       case FlipperZero: {
-        // Generate a random 5-letter name for the advertisement
-        char Name[6];  // 5 characters + null terminator
-        generateRandomName(Name, sizeof(Name));
+        // Use a rotating pool of plausible hex-ish ID suffixes (matching real Flipper
+        // Zero's "Flipper <ID>" naming convention) instead of random mixed-case letters
+        // (see nextFlipperNameSuffix() above).
+        const char* Name = nextFlipperNameSuffix();
 
         uint8_t name_len = strlen(Name);
 
@@ -315,7 +389,7 @@ extern "C" {
         AdvData_Raw[i++] = 0x06;  // Name length (5 + type)
         AdvData_Raw[i++] = 0x09;  // Complete Local Name type
 
-        // Add the randomized 5-letter name
+        // Add the rotating 5-character ID suffix
         memcpy(&AdvData_Raw[i], Name, name_len);
         i += name_len;
 
@@ -993,24 +1067,37 @@ extern "C" {
             wifi_scan_obj.bt_frames++;
           }
           else if (wifi_scan_obj.currentScanMode == BT_SCAN_SKIMMERS) {
-            String bad_list[bad_list_length] = {"HC-03", "HC-05", "HC-06"};
-    
+            // Known default/factory names used by cheap UART-Bluetooth serial modules
+            // (HC-0x, HM-1x, JDY-xx, etc.) that are commonly repurposed inside gas pump
+            // and ATM card skimmers. Cross-referenced against multiple independent
+            // public skimmer-detector signature lists.
+            String bad_list[bad_list_length] = {
+              "HC-03", "HC-04", "HC-05", "HC-06", "HC-07", "HC-08", "HC-09", "HC-10",
+              "LINVOR", "BT04-A", "BT05", "BT06", "CC41-A", "MLT-BT05",
+              "JDY-08", "JDY-09", "JDY-10", "JDY-31", "HM-10", "HM-11",
+              "SPP-CA", "SPP-C", "AT-09"
+            };
+
             #ifdef HAS_SCREEN
               int buf = display_obj.display_buffer->size();
             #else
               int buf = 0;
             #endif
-              
+
             if (buf >= 0)
             {
               String display_string = "";
               if(advertisedDevice->getName().length() != 0)
               {
                 Serial.print(advertisedDevice->getName().c_str());
+                // Case-insensitive substring match so renamed/suffixed clones of the
+                // same factory-default module names are still flagged.
+                String adv_name_upper = String(advertisedDevice->getName().c_str());
+                adv_name_upper.toUpperCase();
                 for(uint8_t i = 0; i < bad_list_length; i++)
                 {
                   #ifdef HAS_SCREEN
-                    if(strcmp(advertisedDevice->getName().c_str(), bad_list[i].c_str()) == 0)
+                    if(adv_name_upper.indexOf(bad_list[i]) != -1)
                     {
                       display_string.concat(text_table4[1]);
                       display_string.concat(" ");
@@ -1025,6 +1112,7 @@ extern "C" {
                         display_obj.queueLine(display_string);
                         display_obj.loading = false;
                       }
+                      break;
                     }
                   #endif
                 }
@@ -1657,24 +1745,37 @@ extern "C" {
             }
           }
           else if (wifi_scan_obj.currentScanMode == BT_SCAN_SKIMMERS) {
-            String bad_list[bad_list_length] = {"HC-03", "HC-05", "HC-06"};
-    
+            // Known default/factory names used by cheap UART-Bluetooth serial modules
+            // (HC-0x, HM-1x, JDY-xx, etc.) that are commonly repurposed inside gas pump
+            // and ATM card skimmers. Cross-referenced against multiple independent
+            // public skimmer-detector signature lists.
+            String bad_list[bad_list_length] = {
+              "HC-03", "HC-04", "HC-05", "HC-06", "HC-07", "HC-08", "HC-09", "HC-10",
+              "LINVOR", "BT04-A", "BT05", "BT06", "CC41-A", "MLT-BT05",
+              "JDY-08", "JDY-09", "JDY-10", "JDY-31", "HM-10", "HM-11",
+              "SPP-CA", "SPP-C", "AT-09"
+            };
+
             #ifdef HAS_SCREEN
               int buf = display_obj.display_buffer->size();
             #else
               int buf = 0;
             #endif
-              
+
             if (buf >= 0)
             {
               String display_string = "";
               if(name_length != 0)
               {
                 Serial.print(name);
+                // Case-insensitive substring match so renamed/suffixed clones of the
+                // same factory-default module names are still flagged.
+                String adv_name_upper = name;
+                adv_name_upper.toUpperCase();
                 for(uint8_t i = 0; i < bad_list_length; i++)
                 {
                   #ifdef HAS_SCREEN
-                    if(strcmp(advertisedDevice->getName().c_str(), bad_list[i].c_str()) == 0)
+                    if(adv_name_upper.indexOf(bad_list[i]) != -1)
                     {
                       display_string.concat(text_table4[1]);
                       display_string.concat(" ");
@@ -1689,6 +1790,7 @@ extern "C" {
                         display_obj.queueLine(display_string);
                         display_obj.loading = false;
                       }
+                      break;
                     }
                   #endif
                 }
@@ -9614,13 +9716,26 @@ void WiFiScan::broadcastCustomBeacon(uint32_t current_time, ssid custom_ssid, bo
   this->changeChannel(this->set_channel);
   delay(1);  
 
-  // Randomize SRC MAC
-  temp_frame[10] = temp_frame[16] = custom_ssid.bssid[0];
-  temp_frame[11] = temp_frame[17] = custom_ssid.bssid[1];
-  temp_frame[12] = temp_frame[18] = custom_ssid.bssid[2];
-  temp_frame[13] = temp_frame[19] = custom_ssid.bssid[3];
-  temp_frame[14] = temp_frame[20] = custom_ssid.bssid[4];
-  temp_frame[15] = temp_frame[21] = custom_ssid.bssid[5];
+  // Beacon List (txt-file SSID list) broadcasts should get a fresh random BSSID on
+  // every single transmission instead of reusing the one BSSID that was randomly
+  // assigned once when the SSID was added to the list -- otherwise the same spoofed
+  // AP identity repeats for the whole attack. The camera-spoof caller (for_camera,
+  // e.g. the Flock beacon) intentionally passes the device's own real MAC and must
+  // keep using it as-is.
+  uint8_t rand_bssid[6];
+  const uint8_t* src_bssid = custom_ssid.bssid;
+  if (!for_camera) {
+    generateRandomMac(rand_bssid);
+    src_bssid = rand_bssid;
+  }
+
+  temp_frame[10] = temp_frame[16] = src_bssid[0];
+  temp_frame[11] = temp_frame[17] = src_bssid[1];
+  temp_frame[12] = temp_frame[18] = src_bssid[2];
+  temp_frame[13] = temp_frame[19] = src_bssid[3];
+  temp_frame[14] = temp_frame[20] = src_bssid[4];
+  temp_frame[15] = temp_frame[21] = src_bssid[5];
+
 
   temp_frame[37] = fullLen;
 

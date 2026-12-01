@@ -86,7 +86,7 @@
   #include <WiFiClientSecure.h>
 #endif
 
-#define bad_list_length 3
+#define bad_list_length 23
 
 #define OTA_UPDATE 100
 #define SHOW_INFO 101
