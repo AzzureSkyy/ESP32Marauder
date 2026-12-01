@@ -6184,14 +6184,17 @@ void WiFiScan::executeBLESpam(EBLEPayloadType type) {
              (type == Google) ||
              (type == Samsung) ||
              (type == FlipperZero)) {
-      // Keep the BLE stack alive across consecutive calls for the same spam type (same
-      // pattern already used by the Apple/Sour Apple case below) so packets go out
-      // back-to-back instead of paying a full NimBLE init/deinit cost on every single
-      // advertisement. A fresh session (new MAC + name/data) starts whenever the type
-      // changes (e.g. "Spam All" cycling through types) or ~1s has elapsed.
+      // Keep the BLE stack alive across consecutive calls for the same spam type so
+      // packets go out back-to-back instead of paying a full NimBLE init/deinit cost
+      // every call.
+      //
+      // Windows SwiftPair popups are more aggressively deduplicated than iOS popups,
+      // so refresh the Microsoft session more frequently (new MAC) and refresh
+      // advertising data every cycle so repeated popups remain visible after dismissing.
+      uint32_t session_window_ms = (type == Microsoft) ? 250 : 1000;
       bool need_new_session = (!this->ble_initialized) ||
                               (this->last_bt_spam_type != type) ||
-                              (now_time - this->last_bt_spam_update > 1000);
+                              (now_time - this->last_bt_spam_update > session_window_ms);
 
       if (need_new_session) {
         if (this->ble_initialized)
@@ -6210,16 +6213,18 @@ void WiFiScan::executeBLESpam(EBLEPayloadType type) {
 
         pAdvertising = pServer->getAdvertising();
 
-        NimBLEAdvertisementData advertisementData = this->GetUniversalAdvertisementData(type);
-        pAdvertising->setAdvertisementData(advertisementData);
-
         this->ble_initialized = true;
         this->last_bt_spam_type = type;
         this->last_bt_spam_update = now_time;
       }
 
+      if (need_new_session || (type == Microsoft)) {
+        NimBLEAdvertisementData advertisementData = this->GetUniversalAdvertisementData(type);
+        pAdvertising->setAdvertisementData(advertisementData);
+      }
+
       pAdvertising->start();
-      delay(10);
+      delay((type == Microsoft) ? 60 : 10);
       pAdvertising->stop();
     }
   #endif
