@@ -19,6 +19,16 @@
 [![Build and Push](https://github.com/justcallmekoko/ESP32Marauder/actions/workflows/build_push.yml/badge.svg)](https://github.com/justcallmekoko/ESP32Marauder/actions/workflows/build_push.yml)
 [![Firmware coverage](https://codecov.io/gh/justcallmekoko/ESP32Marauder/branch/develop/graph/badge.svg?flag=firmware-unit-tests)](https://app.codecov.io/gh/justcallmekoko/ESP32Marauder/tree/develop)
 
+## About this fork
+
+This is a personal, lightly-modified build of [justcallmekoko/ESP32Marauder](https://github.com/justcallmekoko/ESP32Marauder) (based on tag `v1.20.0`), built and flashed for an **ESP32-C5-DevKitC-1** board. All credit for the original project goes to [justcallmekoko](https://github.com/justcallmekoko) — see the [Getting Started](#getting-started) section below and the project [wiki](https://github.com/justcallmekoko/ESP32Marauder/wiki) for the real upstream documentation. Nothing else in this README has been changed from upstream.
+
+Changes made in this fork (all in `esp32_marauder/WiFiScan.cpp` / `WiFiScan.h`):
+
+- **BLE spam device names**: the `Microsoft` (Windows Swiftpair) and `FlipperZero` BLE spam types now rotate through pools of realistic, plausible device/ID names instead of fully random gibberish letters.
+- **WiFi beacon spam BSSIDs**: beacons sent from the custom/txt-file SSID list (`WIFI_ATTACK_BEACON_LIST`) now get a fresh random source BSSID on every single transmission, instead of reusing one BSSID that was randomly assigned once when the SSID was first added to the list. The Flock camera-spoof beacon is unaffected and still uses the device's own real MAC, as intended.
+- **Skimmer Bluetooth scanner** (`BT_SCAN_SKIMMERS`): expanded the known skimmer-module name list from 3 entries (`HC-03`/`HC-05`/`HC-06`) to 23 commonly-documented skimmer-associated BLE serial module names (HC-0x, HM-10/11, JDY-08/09/10/31, Linvor, CC41-A, MLT-BT05, AT-09, BT04-A/05/06, SPP-CA/C), and switched matching from an exact, case-sensitive comparison to a case-insensitive substring match so renamed or suffixed clones of the same modules are still flagged.
+
 ## Getting Started
 Download the [latest release](https://github.com/justcallmekoko/ESP32Marauder/releases/latest) of the firmware.  
 
