@@ -6189,9 +6189,9 @@ void WiFiScan::executeBLESpam(EBLEPayloadType type) {
       // every call.
       //
       // Windows SwiftPair popups are more aggressively deduplicated than iOS popups,
-      // so refresh the Microsoft session more frequently (new MAC) and refresh
-      // advertising data every cycle so repeated popups remain visible after dismissing.
-      uint32_t session_window_ms = (type == Microsoft) ? 250 : 1000;
+      // so refresh the Microsoft session more frequently (new MAC + new payload) while
+      // still keeping brief back-to-back bursts between full stack resets.
+      uint32_t session_window_ms = (type == Microsoft) ? 120 : 1000;
       bool need_new_session = (!this->ble_initialized) ||
                               (this->last_bt_spam_type != type) ||
                               (now_time - this->last_bt_spam_update > session_window_ms);
@@ -6213,18 +6213,16 @@ void WiFiScan::executeBLESpam(EBLEPayloadType type) {
 
         pAdvertising = pServer->getAdvertising();
 
+        NimBLEAdvertisementData advertisementData = this->GetUniversalAdvertisementData(type);
+        pAdvertising->setAdvertisementData(advertisementData);
+
         this->ble_initialized = true;
         this->last_bt_spam_type = type;
         this->last_bt_spam_update = now_time;
       }
 
-      if (need_new_session || (type == Microsoft)) {
-        NimBLEAdvertisementData advertisementData = this->GetUniversalAdvertisementData(type);
-        pAdvertising->setAdvertisementData(advertisementData);
-      }
-
       pAdvertising->start();
-      delay((type == Microsoft) ? 60 : 10);
+      delay((type == Microsoft) ? 35 : 10);
       pAdvertising->stop();
     }
   #endif
