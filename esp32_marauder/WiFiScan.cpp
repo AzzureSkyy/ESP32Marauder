@@ -223,13 +223,9 @@ extern "C" {
     switch (Type) {
       case Microsoft: {
 
-        // Rotates through a curated pool of real Swiftpair-eligible product names instead
-        // of fully-random gibberish (see nextSwiftpairDeviceName() above).
-        const char* Name = nextSwiftpairDeviceName();
+        const char* Name = generateRandomName();
 
         uint8_t name_len = strlen(Name);
-        if (name_len > 10)
-          name_len = 10;
 
         AdvData_Raw = new uint8_t[7 + name_len];
 
@@ -242,6 +238,8 @@ extern "C" {
         AdvData_Raw[i++] = 0x80;
         memcpy(&AdvData_Raw[i], Name, name_len);
         i += name_len;
+
+        free((void*)Name);
 
         #ifndef HAS_NIMBLE_2
           AdvData.addData(std::string((char *)AdvData_Raw, 7 + name_len));
