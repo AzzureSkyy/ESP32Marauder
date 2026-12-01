@@ -94,27 +94,27 @@ constexpr size_t WATCH_MODEL_COUNT = sizeof(WATCH_MODELS) / sizeof(WATCH_MODELS[
 // pop back up right away, while every entry still looks like a real product someone could
 // plausibly be pairing.
 constexpr const char* SWIFTPAIR_DEVICE_NAMES[] = {
-  "Logitech MX Anywhere 3",
-  "Logitech MX Keys",
-  "Microsoft Bluetooth Mouse",
-  "Surface Pen",
-  "Surface Precision Mouse",
-  "Dell Premier Wireless Mouse",
-  "HP Spectre Stylus",
-  "Jabra Elite 75t",
-  "Jabra Elite 10",
-  "Bose QuietComfort Earbuds",
-  "Sony WH-1000XM4",
-  "JBL Tune 230NC TWS",
-  "Anker Soundcore Life Q30",
-  "Soundcore Space Q45",
-  "Galaxy Buds2 Pro",
-  "Pixel Buds Pro",
-  "Beats Fit Pro",
-  "OnePlus Buds Pro 2",
-  "Razer DeathAdder V3 Pro",
-  "SteelSeries Aerox 3",
-  "Corsair K63 Wireless",
+  "MXAny3",
+  "MXKeys",
+  "MSMouse",
+  "SurfacePen",
+  "SurfaceM",
+  "DellPM",
+  "HPStylus",
+  "Jabra75t",
+  "JabraE10",
+  "BoseQC",
+  "SonyXM4",
+  "JBL230NC",
+  "AnkerQ30",
+  "SpaceQ45",
+  "Buds2Pro",
+  "PixelBuds",
+  "BeatsFit",
+  "OPBuds2",
+  "RazerV3",
+  "Aerox3",
+  "K63",
 };
 constexpr size_t SWIFTPAIR_DEVICE_NAME_COUNT = sizeof(SWIFTPAIR_DEVICE_NAMES) / sizeof(SWIFTPAIR_DEVICE_NAMES[0]);
 
@@ -228,8 +228,8 @@ extern "C" {
         const char* Name = nextSwiftpairDeviceName();
 
         uint8_t name_len = strlen(Name);
-        if (name_len > 24)
-          name_len = 24;
+        if (name_len > 10)
+          name_len = 10;
 
         AdvData_Raw = new uint8_t[7 + name_len];
 
