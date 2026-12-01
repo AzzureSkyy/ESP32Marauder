@@ -228,6 +228,8 @@ extern "C" {
         const char* Name = nextSwiftpairDeviceName();
 
         uint8_t name_len = strlen(Name);
+        if (name_len > 24)
+          name_len = 24;
 
         AdvData_Raw = new uint8_t[7 + name_len];
 
